@@ -10,6 +10,32 @@ la función debe lanzar ValueError.
 """Reglas de negocio de Apartalo."""
 
 
+"""Reglas de negocio de Apartalo."""
+
+
 def validar_reserva(citas, cliente, fecha, hora):
-    """Valida la disponibilidad de una reserva."""
+    """
+    R3 - Validación de disponibilidad de citas.
+
+    - Un cliente solo puede tener una cita por día.
+    - Se permiten máximo tres citas en el mismo horario.
+    """
+
+    for cita in citas:
+        if cita["cliente"] == cliente and cita["fecha"] == fecha:
+            raise ValueError(
+                "El cliente ya tiene una cita reservada ese día."
+            )
+
+    citas_mismo_horario = sum(
+        1
+        for cita in citas
+        if cita["fecha"] == fecha and cita["hora"] == hora
+    )
+
+    if citas_mismo_horario >= 3:
+        raise ValueError(
+            "No hay disponibilidad para ese horario."
+        )
+
     return True
