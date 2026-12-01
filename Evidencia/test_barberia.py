@@ -22,9 +22,24 @@ def test_cancelacion_anticipada():
     assert BarberiaFilo.calcular_cargo_cancelacion(200.0, 24.0) == 0.0
     assert BarberiaFilo.calcular_cargo_cancelacion(200.0, 48.0) == 0.0
 
-def test_cancelacion_media():
-    # Entre 2 y 24 horas antes -> 50%
-    assert BarberiaFilo.calcular_cargo_cancelacion(200.0, 12.0) == 100.0
+
+@pytest.mark.parametrize(
+    "horas_anticipacion, esperado",
+    [
+        (2.0, 60.0),       # Límite inferior: exactamente 2 horas
+        (12.0, 60.0),      # Caso intermedio
+        (23.99, 60.0),     # Justo antes de las 24 horas
+        (24.0, 0.0),       # Límite superior: exactamente 24 horas
+        (1.99, 200.0),     # Menos de 2 horas
+    ]
+)
+def test_cancelacion_regla_actualizada(horas_anticipacion, esperado):
+    # Dado un servicio de $200
+    # Cuando el cliente cancela con determinada anticipación
+    # Entonces se aplica la nueva regla de cancelación
+    assert BarberiaFilo.calcular_cargo_cancelacion(
+        200.0, horas_anticipacion
+    ) == esperado
 
 def test_cancelacion_tardia_o_no_show():
     # Menos de 2 horas o no se presenta -> 100%

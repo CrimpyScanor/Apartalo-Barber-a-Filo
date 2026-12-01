@@ -1,11 +1,14 @@
-"""Carga la fotografía estática de tu tablero en una base SQLite (Ejercicio 8).
+"""Carga una o varias fotografías de tu tablero en una base SQLite (versión 2, Evidencia 2).
 
 Uso:
     python metricas/cargar_tablero.py metricas/tablero.tsv
-    python metricas/cargar_tablero.py metricas/tablero.tsv --sql metricas/consultas.sql
+    python metricas/cargar_tablero.py metricas/tablero.tsv metricas/tablero_s2.tsv --sql metricas/consultas_s2.sql
 
 - Acepta el .tsv que exporta GitHub Projects (Export view data) o un .csv que llenes a mano.
-- Crea (o reemplaza) la tabla `tablero` en metricas/tablero.db.
+- Cada archivo se vuelve una tabla con el nombre del archivo sin extensión:
+  tablero.tsv → tabla `tablero` (Sprint 1) · tablero_s2.tsv → tabla `tablero_s2` (Sprint 2).
+  Si el nombre termina en "_manual" se quita: tablero_manual.csv → `tablero`, tablero_s2_manual.csv → `tablero_s2`.
+- La base se guarda junto al primer archivo como tablero.db (se reemplaza cada vez).
 - Los nombres de columna se pasan a minúsculas, sin acentos y con guion bajo:
   "Title" → titulo, "Status" → estado, "Labels" → etiquetas, "Puntos" → puntos,
   "Prioridad" → prioridad, "Sprint" → sprint, "Inicio" → inicio, "Terminado" → terminado.
@@ -63,14 +66,19 @@ def leer_archivo(ruta):
     return columnas, datos
 
 
-def cargar(columnas, datos, ruta_db):
-    conexion = sqlite3.connect(ruta_db)
-    conexion.execute("DROP TABLE IF EXISTS tablero")
-    conexion.execute(f"CREATE TABLE tablero ({', '.join(columnas)})")
+def nombre_tabla(ruta):
+    nombre = normalizar_columna(ruta.stem)
+    if nombre.endswith("_manual"):
+        nombre = nombre[: -len("_manual")]
+    return nombre or "tablero"
+
+
+def cargar(conexion, tabla, columnas, datos):
+    conexion.execute(f"DROP TABLE IF EXISTS {tabla}")
+    conexion.execute(f"CREATE TABLE {tabla} ({', '.join(columnas)})")
     marcas = ", ".join("?" for _ in columnas)
-    conexion.executemany(f"INSERT INTO tablero VALUES ({marcas})", [fila[: len(columnas)] for fila in datos])
+    conexion.executemany(f"INSERT INTO {tabla} VALUES ({marcas})", [fila[: len(columnas)] for fila in datos])
     conexion.commit()
-    return conexion
 
 
 def imprimir_tabla(cursor):
@@ -101,21 +109,27 @@ def correr_consultas(conexion, ruta_sql):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Carga el tablero exportado en SQLite.")
-    parser.add_argument("archivo", help="tablero.tsv exportado de GitHub o tablero_manual.csv")
+    parser = argparse.ArgumentParser(description="Carga uno o varios tableros exportados en SQLite.")
+    parser.add_argument("archivos", nargs="+", help="tablero.tsv, tablero_s2.tsv, o sus versiones _manual.csv")
     parser.add_argument("--sql", help="archivo .sql con tus consultas")
-    parser.add_argument("--db", default=None, help="ruta de la base (por omisión, junto al archivo)")
+    parser.add_argument("--db", default=None, help="ruta de la base (por omisión, junto al primer archivo)")
     args = parser.parse_args()
 
-    ruta = Path(args.archivo)
-    if not ruta.exists():
-        sys.exit(f"No existe el archivo {ruta}")
-    columnas, datos = leer_archivo(ruta)
-    ruta_db = Path(args.db) if args.db else ruta.with_name("tablero.db")
-    conexion = cargar(columnas, datos, ruta_db)
-
-    print(f"Cargué {len(datos)} filas en la tabla `tablero` de {ruta_db}")
-    print("Columnas:", ", ".join(columnas))
+    rutas = [Path(a) for a in args.archivos]
+    for ruta in rutas:
+        if not ruta.exists():
+            sys.exit(f"No existe el archivo {ruta}")
+    ruta_db = Path(args.db) if args.db else rutas[0].with_name("tablero.db")
+    if ruta_db.exists():
+        ruta_db.unlink()
+    conexion = sqlite3.connect(ruta_db)
+    for ruta in rutas:
+        columnas, datos = leer_archivo(ruta)
+        tabla = nombre_tabla(ruta)
+        cargar(conexion, tabla, columnas, datos)
+        print(f"Cargué {len(datos)} filas de {ruta.name} en la tabla `{tabla}`")
+        print("  Columnas:", ", ".join(columnas))
+    print(f"Base: {ruta_db}")
     print()
     if args.sql:
         correr_consultas(conexion, args.sql)
