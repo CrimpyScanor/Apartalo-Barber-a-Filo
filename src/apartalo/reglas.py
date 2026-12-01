@@ -7,3 +7,9 @@ y después mejora el código sin romper las pruebas (REFACTOR).
 Si una entrada no tiene sentido (horas negativas, un servicio que no existe, etc.),
 la función debe lanzar ValueError.
 """
+"""Reglas de negocio de Apartalo."""
+
+
+def validar_reserva(citas, cliente, fecha, hora):
+    """Valida la disponibilidad de una reserva."""
+    return True
